@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Lightbulb, Sparkles, AlertTriangle, TrendingUp } from 'lucide-react';
-import { generateInsights, type AIInsight } from '../../services/aiService';
+import { Lightbulb, Sparkles, AlertTriangle, TrendingUp, CheckCircle, BarChart3, Fingerprint } from 'lucide-react';
+import { analyzeDatasetAdvanced } from '../../services/ai';
+import type { AIReport } from '../../services/ai/narrative/reportBuilder';
 import type { Dataset } from '../../types';
 import { cn } from '../../utils/cn';
 
@@ -9,14 +10,15 @@ interface InsightsPanelProps {
 }
 
 export const InsightsPanel: React.FC<InsightsPanelProps> = ({ dataset }) => {
-    const [insights, setInsights] = useState<AIInsight[] | null>(null);
+    const [report, setReport] = useState<AIReport | null>(null);
     const [isLoading, setIsLoading] = useState(false);
 
     const handleGenerate = async () => {
         setIsLoading(true);
         try {
-            const results = await generateInsights(dataset);
-            setInsights(results);
+            // Use the new Advanced AI Engine
+            const results = await analyzeDatasetAdvanced(dataset);
+            setReport(results);
         } catch (error) {
             console.error(error);
         } finally {
@@ -24,24 +26,23 @@ export const InsightsPanel: React.FC<InsightsPanelProps> = ({ dataset }) => {
         }
     };
 
-    const getIcon = (type: AIInsight['type']) => {
-        switch (type) {
-            case 'trend': return <TrendingUp className="h-5 w-5 text-blue-500" />;
-            case 'anomaly': return <AlertTriangle className="h-5 w-5 text-orange-500" />;
-            case 'recommendation': return <Lightbulb className="h-5 w-5 text-green-500" />;
-            default: return <Sparkles className="h-5 w-5 text-purple-500" />;
+    const getSeverityColor = (severity: string) => {
+        switch (severity) {
+            case 'critical': return "text-destructive border-destructive/50 bg-destructive/10";
+            case 'warning': return "text-orange-500 border-orange-500/50 bg-orange-500/10";
+            default: return "text-blue-500 border-blue-500/50 bg-blue-500/10";
         }
     };
 
     return (
         <div className="rounded-xl border border-border bg-card text-card-foreground shadow-sm">
             <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between mb-6">
                     <h2 className="text-xl font-semibold tracking-tight flex items-center gap-2">
                         <Sparkles className="h-5 w-5 text-purple-500" />
-                        AI Insights
+                        Análisis Inteligente (v2.0)
                     </h2>
-                    {!insights && (
+                    {!report && (
                         <button
                             onClick={handleGenerate}
                             disabled={isLoading}
@@ -54,38 +55,109 @@ export const InsightsPanel: React.FC<InsightsPanelProps> = ({ dataset }) => {
                             {isLoading ? (
                                 <span className="flex items-center gap-2">
                                     <span className="h-4 w-4 border-2 border-white/50 border-t-white rounded-full animate-spin" />
-                                    Analizando...
+                                    Analizando Datos...
                                 </span>
                             ) : (
-                                "Generar Insights con IA"
+                                "Ejecutar Análisis Completo"
                             )}
                         </button>
                     )}
                 </div>
 
-                {insights && (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        {insights.map((insight, i) => (
-                            <div key={i} className="p-4 rounded-lg bg-muted/50 border border-border/50">
-                                <div className="flex items-start gap-4">
-                                    <div className="p-2 rounded-full bg-background border border-border shadow-sm">
-                                        {getIcon(insight.type)}
-                                    </div>
-                                    <div className="space-y-1">
-                                        <h3 className="font-medium leading-none">{insight.title}</h3>
-                                        <p className="text-sm text-muted-foreground">
-                                            {insight.description}
-                                        </p>
-                                    </div>
+                {report && (
+                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                        {/* Executive Summary */}
+                        <div className="bg-muted p-4 rounded-lg border border-border">
+                            <h3 className="font-medium mb-2 flex items-center gap-2">
+                                <Fingerprint className="h-4 w-4" />
+                                Resumen Ejecutivo
+                            </h3>
+                            <p className="text-sm text-muted-foreground leading-relaxed">
+                                {report.summary}
+                            </p>
+                        </div>
+
+                        {/* Data Quality & Stats Grid */}
+                        <div className="grid gap-4 md:grid-cols-2">
+                            {/* Quality Score */}
+                            <div className="p-4 rounded-lg border border-border bg-card relative overflow-hidden">
+                                <div className="absolute top-0 right-0 p-4 opacity-10">
+                                    <CheckCircle className="h-24 w-24" />
+                                </div>
+                                <h3 className="text-sm font-medium text-muted-foreground mb-1">Calidad del Dataset</h3>
+                                <div className="flex items-end gap-2">
+                                    <span className={cn(
+                                        "text-4xl font-bold",
+                                        report.quality.score > 80 ? "text-green-500" : report.quality.score > 50 ? "text-orange-500" : "text-red-500"
+                                    )}>
+                                        {report.quality.score}/100
+                                    </span>
+                                    <span className="text-sm text-muted-foreground mb-1">Puntos</span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    {report.quality.recommendations[0] || "Datos consistentes."}
+                                </p>
+                            </div>
+
+                            {/* Correlations Count */}
+                            <div className="p-4 rounded-lg border border-border bg-card">
+                                <h3 className="text-sm font-medium text-muted-foreground mb-1">Correlaciones Detectadas</h3>
+                                <div className="text-3xl font-bold">{report.correlations.length}</div>
+                                <p className="text-xs text-muted-foreground mt-1">Relaciones significativas entre variables.</p>
+                            </div>
+                        </div>
+
+                        {/* Recommendations */}
+                        {report.recommendations.length > 0 && (
+                            <div>
+                                <h3 className="font-medium mb-3 flex items-center gap-2">
+                                    <Lightbulb className="h-4 w-4 text-yellow-500" />
+                                    Recomendaciones Accionables
+                                </h3>
+                                <div className="grid gap-3">
+                                    {report.recommendations.map((rec, i) => (
+                                        <div key={i} className="flex items-start gap-3 p-3 rounded-md bg-yellow-500/5 border border-yellow-500/20">
+                                            <div className="mt-0.5"><Lightbulb className="h-4 w-4 text-yellow-600" /></div>
+                                            <div>
+                                                <p className="font-medium text-sm text-yellow-900 dark:text-yellow-200">{rec.action}</p>
+                                                <p className="text-xs text-muted-foreground">{rec.reason} (Prioridad: {rec.priority})</p>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
-                        ))}
+                        )}
+
+                        {/* Detailed Insights List */}
+                        <div>
+                            <h3 className="font-medium mb-3 flex items-center gap-2">
+                                <BarChart3 className="h-4 w-4 text-blue-500" />
+                                Hallazgos Detallados
+                            </h3>
+                            <div className="grid gap-3">
+                                {report.insights.map((insight, i) => (
+                                    <div key={i} className={cn("p-3 rounded-md border text-sm flex gap-3", getSeverityColor(insight.severity))}>
+                                        <div className="mt-0.5">
+                                            {insight.type === 'anomaly' ? <AlertTriangle className="h-4 w-4" /> :
+                                                insight.type === 'correlation' ? <TrendingUp className="h-4 w-4" /> :
+                                                    <Sparkles className="h-4 w-4" />}
+                                        </div>
+                                        <div>
+                                            <p className="font-medium">{insight.title}</p>
+                                            <p className="opacity-90">{insight.description}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 )}
 
-                {!insights && !isLoading && (
-                    <div className="text-center py-8 text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
-                        <p>Haz clic en generar para obtener un análisis automático de tus datos usando IA.</p>
+                {!report && !isLoading && (
+                    <div className="text-center py-12 text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
+                        <Sparkles className="h-8 w-8 mx-auto mb-3 opacity-20" />
+                        <p className="font-medium">Motor de Inteligencia Local Listo</p>
+                        <p className="text-sm">Haz clic en generar para ejecutar algoritmos de clustering, detección de outliers y análisis estadístico.</p>
                     </div>
                 )}
             </div>

@@ -3,7 +3,19 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { Dataset } from '../types';
 
-import { generateInsights } from '../services/aiService';
+import { analyzeDatasetAdvanced } from '../services/ai';
+import type { AIInsight } from '../services/aiService'; // Keep legacy type for now
+
+export const generateInsights = async (dataset: Dataset): Promise<AIInsight[]> => {
+    // Adapter: Run advanced analysis and convert to legacy AIInsight format for PDF
+    const report = await analyzeDatasetAdvanced(dataset);
+
+    return report.insights.map(i => ({
+        type: i.type === 'anomaly' ? 'anomaly' : i.type === 'trend' ? 'trend' : 'recommendation',
+        title: i.title,
+        description: i.description
+    }));
+};
 
 export const exportToExcel = (dataset: Dataset) => {
     const ws = XLSX.utils.json_to_sheet(dataset.data);
